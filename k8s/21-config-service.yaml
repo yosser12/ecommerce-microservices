@@ -13,10 +13,13 @@ spec:
     metadata:
       labels: {app: config-service}
     spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
       containers:
         - name: config-service
-          image: config-service:1.0
-          imagePullPolicy: IfNotPresent   # image chargée avec "minikube image load"
+          image: yosser17/config-service:1.0
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 8888
