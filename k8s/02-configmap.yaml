@@ -1,0 +1,14 @@
+# Paramètres non sensibles communs aux microservices.
+# On utilise les noms DNS des Services Kubernetes (jamais localhost).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ecommerce-config
+  namespace: ecommerce
+data:
+  EUREKA_URL: "http://discovery-service:8761/eureka/"
+  CONFIG_SERVER_URL: "http://config-service:8888"
+  SPRING_PROFILES_ACTIVE: "kubernetes"
+  CATALOGUE_DB_URL: "jdbc:postgresql://catalogue-db:5432/catalogue_db"
+  COMMANDE_DB_URL: "jdbc:postgresql://commande-db:5432/commande_db"
+  PAIEMENT_DB_URL: "jdbc:postgresql://paiement-db:5432/paiement_db"

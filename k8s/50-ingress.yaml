@@ -1,0 +1,21 @@
+# Ingress (addon "ingress" de Minikube = NGINX Ingress Controller)
+# Toutes les requêtes HTTP vers ecommerce.local sont envoyées à la Gateway,
+# qui route ensuite /api/v1/produits, /api/v1/commandes et /api/v1/paiements.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ecommerce-ingress
+  namespace: ecommerce
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: ecommerce.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-service
+                port:
+                  number: 9000

@@ -1,0 +1,54 @@
+# ---------- config-service : serveur de configuration (profil native) ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: config-service
+  namespace: ecommerce
+  labels: {app: config-service, tier: infra}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: config-service}      # doit correspondre aux labels du template
+  template:
+    metadata:
+      labels: {app: config-service}
+    spec:
+      containers:
+        - name: config-service
+          image: config-service:1.0
+          imagePullPolicy: IfNotPresent   # image chargée avec "minikube image load"
+          ports:
+            - name: http
+              containerPort: 8888
+          env:
+            - name: SERVER_PORT
+              value: "8888"
+          startupProbe:          # laisse le temps à Spring Boot de démarrer (jusqu'à 5 min)
+            httpGet: {path: /actuator/health/liveness, port: 8888}
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: 8888}
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8888}
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {memory: 640Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: config-service
+  namespace: ecommerce
+  labels: {app: config-service}
+spec:
+  type: ClusterIP
+  selector: {app: config-service}
+  ports:
+    - name: http
+      port: 8888
+      targetPort: 8888

@@ -1,0 +1,7 @@
+# Namespace dédié au projet : isole les ressources du TD
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ecommerce
+  labels:
+    app.kubernetes.io/part-of: ecommerce

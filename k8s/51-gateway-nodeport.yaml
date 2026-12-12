@@ -1,0 +1,14 @@
+# Accès temporaire à la Gateway par NodePort (Phase 10), avant la mise en place de l'Ingress.
+#   minikube service gateway-nodeport -n ecommerce --url
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway-nodeport
+  namespace: ecommerce
+spec:
+  type: NodePort
+  selector: {app: gateway-service}
+  ports:
+    - port: 9000
+      targetPort: 9000
+      nodePort: 30090

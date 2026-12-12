@@ -1,0 +1,56 @@
+# ---------- discovery-service : annuaire Eureka ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discovery-service
+  namespace: ecommerce
+  labels: {app: discovery-service, tier: infra}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: discovery-service}      # doit correspondre aux labels du template
+  template:
+    metadata:
+      labels: {app: discovery-service}
+    spec:
+      containers:
+        - name: discovery-service
+          image: discovery-service:1.0
+          imagePullPolicy: IfNotPresent   # image chargée avec "minikube image load"
+          ports:
+            - name: http
+              containerPort: 8761
+          env:
+            - name: SERVER_PORT
+              value: "8761"
+            - name: EUREKA_HOSTNAME
+              value: discovery-service
+          startupProbe:          # laisse le temps à Spring Boot de démarrer (jusqu'à 5 min)
+            httpGet: {path: /actuator/health/liveness, port: 8761}
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: 8761}
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8761}
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {memory: 640Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: discovery-service
+  namespace: ecommerce
+  labels: {app: discovery-service}
+spec:
+  type: ClusterIP
+  selector: {app: discovery-service}
+  ports:
+    - name: http
+      port: 8761
+      targetPort: 8761

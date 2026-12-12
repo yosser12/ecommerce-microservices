@@ -1,0 +1,134 @@
+# Orchestration locale (TD n°1) : 6 microservices + 3 bases PostgreSQL séparées
+# Démarrage : docker compose up -d --build     Arrêt : docker compose down
+name: ecommerce
+
+x-spring-client: &spring-client
+  restart: unless-stopped
+  environment: &client-env
+    EUREKA_URL: http://discovery-service:8761/eureka/
+    CONFIG_SERVER_URL: http://config-service:8888
+  depends_on: &client-deps
+    discovery-service:
+      condition: service_healthy
+    config-service:
+      condition: service_healthy
+
+x-postgres: &postgres
+  image: postgres:17-alpine
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+
+services:
+  # ---------------- Bases de données (une par service métier) ----------------
+  catalogue-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: catalogue_db
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports: ["5433:5432"]
+    volumes: [catalogue-data:/var/lib/postgresql/data]
+
+  commande-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: commande_db
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports: ["5434:5432"]
+    volumes: [commande-data:/var/lib/postgresql/data]
+
+  paiement-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: paiement_db
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports: ["5435:5432"]
+    volumes: [paiement-data:/var/lib/postgresql/data]
+
+  # ---------------- Infrastructure ----------------
+  discovery-service:
+    build: ./discovery-service
+    image: ${DOCKERHUB_USER:-local}/discovery-service:${TAG:-1.0}
+    restart: unless-stopped
+    ports: ["8761:8761"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  config-service:
+    build: ./config-service
+    image: ${DOCKERHUB_USER:-local}/config-service:${TAG:-1.0}
+    restart: unless-stopped
+    ports: ["8888:8888"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8888/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # ---------------- Services métier ----------------
+  catalogue-service:
+    <<: *spring-client
+    build: ./catalogue-service
+    image: ${DOCKERHUB_USER:-local}/catalogue-service:${TAG:-1.0}
+    ports: ["8081:8081"]
+    environment:
+      <<: *client-env
+      DB_URL: jdbc:postgresql://catalogue-db:5432/catalogue_db
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    depends_on:
+      <<: *client-deps
+      catalogue-db:
+        condition: service_healthy
+
+  commande-service:
+    <<: *spring-client
+    build: ./commande-service
+    image: ${DOCKERHUB_USER:-local}/commande-service:${TAG:-1.0}
+    ports: ["8082:8082"]
+    environment:
+      <<: *client-env
+      DB_URL: jdbc:postgresql://commande-db:5432/commande_db
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    depends_on:
+      <<: *client-deps
+      commande-db:
+        condition: service_healthy
+
+  paiement-service:
+    <<: *spring-client
+    build: ./paiement-service
+    image: ${DOCKERHUB_USER:-local}/paiement-service:${TAG:-1.0}
+    ports: ["8083:8083"]
+    environment:
+      <<: *client-env
+      DB_URL: jdbc:postgresql://paiement-db:5432/paiement_db
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    depends_on:
+      <<: *client-deps
+      paiement-db:
+        condition: service_healthy
+
+  gateway-service:
+    <<: *spring-client
+    build: ./gateway-service
+    image: ${DOCKERHUB_USER:-local}/gateway-service:${TAG:-1.0}
+    ports: ["9000:9000"]
+
+volumes:
+  catalogue-data:
+  commande-data:
+  paiement-data:
